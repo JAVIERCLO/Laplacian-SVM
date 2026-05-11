@@ -1,0 +1,99 @@
+---
+title: "Laplacian SVM"
+output: html_notebook
+---
+
+```{r paquetes}
+library(RSSL) # Para Laplacian SVM
+library(ggplot2)
+library(dplyr)
+```
+
+```{r Ejemplo con lunas}
+# Crear un dataset de ejemplo con lunas
+set.seed(2)
+df_orig <- generateCrescentMoon(100,sigma = 0.3) 
+df <- df_orig %>% 
+  add_missinglabels_mar(Class~.,0.98)
+
+lambda <- 0.001
+C <- 1/(lambda*2*sum(!is.na(df$Class)))
+gamma <- 10000
+rbf_param <- 0.125
+```
+
+```{r Entrenamiento}
+class_sup <- SVM(
+  Class~.,df,
+  kernel=kernlab::rbfdot(rbf_param),
+  C=C,scale=FALSE)
+class_lap <- LaplacianSVM(
+  Class~.,df,
+  kernel=kernlab::rbfdot(rbf_param),
+  lambda=lambda,gamma=gamma,
+  normalized_laplacian = TRUE,
+  scale=FALSE)
+
+classifiers <- list("Lap"=class_lap,"Sup"=class_sup)
+```
+
+```{r gráficos}
+df %>% 
+  ggplot(aes(x=X1,y=X2,color=Class)) +
+  geom_point() +
+  coord_equal() +
+  stat_classifier(aes(linetype=..classifier..),
+                  classifiers = classifiers ,
+                  color="black")
+```
+
+```{r comparación de modelos}
+lapply(classifiers,function(c) mean(loss(c,df_orig)))
+```
+
+El modelo con menor Loss tiene un mejor desempeño, en este caso Laplacian SVM tiene apenas casi la mitad de loss que SVM supervisado. La mejora de desempeño es muy grande.
+
+# Ejemplo 2
+```{r 2 círculos}
+set.seed(3)
+
+df_orig <- generateTwoCircles(1000,noise=0.05)
+df <- df_orig %>% 
+  add_missinglabels_mar(Class~.,0.994)
+
+lambda <- 0.000001
+C <- 1/(lambda*2*sum(!is.na(df$Class)))
+gamma <- 100
+rbf_param <- 0.1
+```
+
+```{r entrenamiento}
+class_sup <- SVM(
+  Class~.,df,
+  kernel=kernlab::rbfdot(rbf_param),
+  C=C,scale=FALSE)
+
+class_lap <- LaplacianSVM(
+  Class~.,df,
+  kernel=kernlab::rbfdot(rbf_param),
+  adjacency_k=50, lambda=lambda,gamma=gamma,
+  normalized_laplacian = TRUE,
+  scale=FALSE)
+
+
+classifiers <- list("Lap"=class_lap,"Sup"=class_sup)
+```
+
+```{r graficos}
+df %>% 
+  ggplot(aes(x=X1,y=X2,color=Class,size=Class)) +
+  scale_size_manual(values=c("1"=3,"2"=3),na.value=1) +
+  geom_point() +
+  coord_equal() +
+  stat_classifier(aes(linetype=..classifier..),
+                  classifiers = classifiers ,
+                  color="black",size=1)
+```
+
+
+
